@@ -2,6 +2,44 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## 0.1.0 (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* package renamed from `azure-vault-secrets` to `azure-keyvault-env`; commands are now `azure-keyvault-env` and `akv-env` (`pullAzureSecrets` kept as an alias) ([38f52ea](https://github.com/amittkSharma/azure-vault-secrets/commit/38f52ea5aae7a3c8d3055d38ee6b99c1f700b10e))
+* the process exits with code `1` on any failure, including when some secrets could not be fetched ([4753c64](https://github.com/amittkSharma/azure-vault-secrets/commit/4753c649d4f2c426f2dd9107c75aacf1bc3818ae))
+* `.env` values are now written quoted and managed keys are updated in place instead of appended ([4753c64](https://github.com/amittkSharma/azure-vault-secrets/commit/4753c649d4f2c426f2dd9107c75aacf1bc3818ae))
+* paths in `azureVault.yaml` are resolved relative to the configuration file (absolute paths still work) ([00499ef](https://github.com/amittkSharma/azure-vault-secrets/commit/00499ef08b5ee00dbc9d063477fd2ec666e7ee83))
+
+
+### Features
+
+* command-line flags `--vault`, `--source`/`--path`, `--target`, `--outDir`, `--object`, `--config`, `--help` for non-interactive use ([00499ef](https://github.com/amittkSharma/azure-vault-secrets/commit/00499ef08b5ee00dbc9d063477fd2ec666e7ee83))
+* `--env <name>` selects the vault from an `environments:` map in `azureVault.yaml` ([00499ef](https://github.com/amittkSharma/azure-vault-secrets/commit/00499ef08b5ee00dbc9d063477fd2ec666e7ee83))
+* prompt only when no vault is known and the terminal is interactive; never hang in CI ([00499ef](https://github.com/amittkSharma/azure-vault-secrets/commit/00499ef08b5ee00dbc9d063477fd2ec666e7ee83))
+* validate `values.yaml` (missing/empty object, invalid variable or secret names) with clear errors ([4753c64](https://github.com/amittkSharma/azure-vault-secrets/commit/4753c649d4f2c426f2dd9107c75aacf1bc3818ae))
+* report all secrets that could not be fetched, while still writing the ones that were ([4753c64](https://github.com/amittkSharma/azure-vault-secrets/commit/4753c649d4f2c426f2dd9107c75aacf1bc3818ae))
+
+
+### Bug Fixes
+
+* `bin` pointed to an invalid path, so the CLI could not be run after install ([4753c64](https://github.com/amittkSharma/azure-vault-secrets/commit/4753c649d4f2c426f2dd9107c75aacf1bc3818ae))
+* compiled output required `tslib`, which was only a devDependency ([4753c64](https://github.com/amittkSharma/azure-vault-secrets/commit/4753c649d4f2c426f2dd9107c75aacf1bc3818ae))
+* shell injection: `az` is now called without a shell and vault/secret names are validated ([4753c64](https://github.com/amittkSharma/azure-vault-secrets/commit/4753c649d4f2c426f2dd9107c75aacf1bc3818ae))
+* re-running appended duplicate keys to `.env` ([4753c64](https://github.com/amittkSharma/azure-vault-secrets/commit/4753c649d4f2c426f2dd9107c75aacf1bc3818ae))
+* multiline and special-character values (e.g. PEM keys, `#`) corrupted `.env` ([4753c64](https://github.com/amittkSharma/azure-vault-secrets/commit/4753c649d4f2c426f2dd9107c75aacf1bc3818ae))
+* `azureVault.yaml` stored absolute paths and could not be shared ([4753c64](https://github.com/amittkSharma/azure-vault-secrets/commit/4753c649d4f2c426f2dd9107c75aacf1bc3818ae))
+* file writes were not awaited and errors were swallowed ([4753c64](https://github.com/amittkSharma/azure-vault-secrets/commit/4753c649d4f2c426f2dd9107c75aacf1bc3818ae))
+* `.env` is written with owner-only permissions (`0600`) ([00499ef](https://github.com/amittkSharma/azure-vault-secrets/commit/00499ef08b5ee00dbc9d063477fd2ec666e7ee83))
+* README typo ("Project toot directory") ([4753c64](https://github.com/amittkSharma/azure-vault-secrets/commit/4753c649d4f2c426f2dd9107c75aacf1bc3818ae))
+
+
+### Chores
+
+* replace ESLint (unpublished `eslint-prettier-configs`) with Biome for linting; keep Prettier for formatting ([4753c64](https://github.com/amittkSharma/azure-vault-secrets/commit/4753c649d4f2c426f2dd9107c75aacf1bc3818ae))
+* add tests (`node:test`) and a `types` script ([4753c64](https://github.com/amittkSharma/azure-vault-secrets/commit/4753c649d4f2c426f2dd9107c75aacf1bc3818ae))
+
 ## 0.0.6 (2024-07-27)
 
 

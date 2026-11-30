@@ -1,52 +1,103 @@
-import { readFile } from 'fs/promises';
-import { promisify } from 'util';
+import { execFile as callbackExecFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
+import { parse } from 'yaml';
 import { log } from '../utils';
 
-import { exec as callbackExec } from 'child_process';
-import { resolve } from 'path';
-import { parse } from 'yaml';
-import { SOURCE_FILENAME } from '../constants';
+const execFile = promisify(callbackExecFile);
 
-const exec = promisify(callbackExec);
+// Azure naming rules. Anything outside them can't be a real vault/secret, so it never reaches `az`.
+const VAULT_NAME = /^[a-zA-Z][a-zA-Z0-9-]{1,22}[a-zA-Z0-9]$/;
+const SECRET_NAME = /^[0-9a-zA-Z-]{1,127}$/;
+const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+export const readSecretMapping = (
+  yamlContent: string,
+  objectName: string,
+  sourceFilePath: string,
+) => {
+  let parsed: unknown;
+  try {
+    parsed = parse(yamlContent);
+  } catch (error) {
+    throw new Error(`${sourceFilePath} is not valid YAML: ${(error as Error).message}`);
+  }
+
+  const mapping = (parsed as Record<string, unknown> | null)?.[objectName];
+  if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping)) {
+    throw new Error(
+      `${sourceFilePath} has no "${objectName}" object with "ENV_KEY: secret-name" entries`,
+    );
+  }
+
+  const entries = Object.entries(mapping);
+  if (entries.length === 0) {
+    throw new Error(`"${objectName}" in ${sourceFilePath} is empty`);
+  }
+
+  const problems = entries.flatMap(([envKey, secretName]) => {
+    if (!ENV_KEY.test(envKey)) return [`"${envKey}" is not a valid environment variable name`];
+    if (typeof secretName !== 'string' || !SECRET_NAME.test(secretName)) {
+      return [
+        `${envKey}: "${secretName}" is not a valid Key Vault secret name (letters, digits, dashes)`,
+      ];
+    }
+    return [];
+  });
+  if (problems.length > 0) {
+    throw new Error(`Invalid entries in ${sourceFilePath}:\n  - ${problems.join('\n  - ')}`);
+  }
+
+  return mapping as Record<string, string>;
+};
 
 export const getVaultSecrets = async (
   sourceFilePath: string,
   azVault: string,
   objectName: string,
 ) => {
-  const file = await readFile(resolve(sourceFilePath), 'utf-8');
-  const yamlFile = parse(file);
+  if (!VAULT_NAME.test(azVault)) {
+    throw new Error(`"${azVault}" is not a valid Key Vault name (3-24 letters, digits, dashes)`);
+  }
 
-  const envVariables = yamlFile[objectName];
-  const envVariableKeys = Object.keys(envVariables);
-
-  /**
-   * fetch all values
-   */
-  log.info(
-    `start fetching all values from the provided ${SOURCE_FILENAME} file from ${azVault}...`,
+  const mapping = readSecretMapping(
+    await readFile(sourceFilePath, 'utf-8'),
+    objectName,
+    sourceFilePath,
   );
-  const envFileEntries: { [key: string]: string } = {};
-  for await (const envVariableKey of envVariableKeys) {
-    const azureEnvKey = envVariables[envVariableKey];
 
+  log.info(`Fetching ${Object.keys(mapping).length} secrets from ${azVault}...`);
+  const secrets: Record<string, string> = {};
+  const failed: string[] = [];
+
+  for (const [envKey, secretName] of Object.entries(mapping)) {
     try {
-      log.info(`Fetching value of ${azureEnvKey}...`);
-
-      const { stdout, stderr } = await exec(
-        `az keyvault secret show --name "${azureEnvKey}" --vault-name "${azVault}"`,
+      log.info(`Fetching value of ${secretName}...`);
+      // No shell, so args are never interpreted. Windows needs a shell to resolve az.cmd; names are validated above.
+      const { stdout } = await execFile(
+        'az',
+        [
+          'keyvault',
+          'secret',
+          'show',
+          '--name',
+          secretName,
+          '--vault-name',
+          azVault,
+          '--query',
+          'value',
+          '-o',
+          'json',
+        ],
+        { shell: process.platform === 'win32' },
       );
-
-      if (stderr) {
-        log.error(`Could not create env variable due to: ${stderr}`);
-      } else {
-        const secretResponse = JSON.parse(stdout);
-        envFileEntries[envVariableKey] = secretResponse.value;
-      }
+      secrets[envKey] = JSON.parse(stdout);
     } catch (error) {
-      log.error(`Could not create env variable ${envVariableKey} due to ${error}`);
+      const reason = (error as { stderr?: string }).stderr?.trim() || (error as Error).message;
+      log.error(`Could not fetch ${secretName} for ${envKey}: ${reason}`);
+      failed.push(envKey);
     }
   }
 
-  return envFileEntries;
+  return { secrets, failed };
 };

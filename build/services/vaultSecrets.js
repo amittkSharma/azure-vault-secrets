@@ -1,41 +1,81 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getVaultSecrets = void 0;
-const promises_1 = require("fs/promises");
-const util_1 = require("util");
-const utils_1 = require("../utils");
-const child_process_1 = require("child_process");
-const path_1 = require("path");
+exports.getVaultSecrets = exports.readSecretMapping = void 0;
+const node_child_process_1 = require("node:child_process");
+const promises_1 = require("node:fs/promises");
+const node_util_1 = require("node:util");
 const yaml_1 = require("yaml");
-const constants_1 = require("../constants");
-const exec = (0, util_1.promisify)(child_process_1.exec);
+const utils_1 = require("../utils");
+const execFile = (0, node_util_1.promisify)(node_child_process_1.execFile);
+// Azure naming rules. Anything outside them can't be a real vault/secret, so it never reaches `az`.
+const VAULT_NAME = /^[a-zA-Z][a-zA-Z0-9-]{1,22}[a-zA-Z0-9]$/;
+const SECRET_NAME = /^[0-9a-zA-Z-]{1,127}$/;
+const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const readSecretMapping = (yamlContent, objectName, sourceFilePath) => {
+    let parsed;
+    try {
+        parsed = (0, yaml_1.parse)(yamlContent);
+    }
+    catch (error) {
+        throw new Error(`${sourceFilePath} is not valid YAML: ${error.message}`);
+    }
+    const mapping = parsed?.[objectName];
+    if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping)) {
+        throw new Error(`${sourceFilePath} has no "${objectName}" object with "ENV_KEY: secret-name" entries`);
+    }
+    const entries = Object.entries(mapping);
+    if (entries.length === 0) {
+        throw new Error(`"${objectName}" in ${sourceFilePath} is empty`);
+    }
+    const problems = entries.flatMap(([envKey, secretName]) => {
+        if (!ENV_KEY.test(envKey))
+            return [`"${envKey}" is not a valid environment variable name`];
+        if (typeof secretName !== 'string' || !SECRET_NAME.test(secretName)) {
+            return [
+                `${envKey}: "${secretName}" is not a valid Key Vault secret name (letters, digits, dashes)`,
+            ];
+        }
+        return [];
+    });
+    if (problems.length > 0) {
+        throw new Error(`Invalid entries in ${sourceFilePath}:\n  - ${problems.join('\n  - ')}`);
+    }
+    return mapping;
+};
+exports.readSecretMapping = readSecretMapping;
 const getVaultSecrets = async (sourceFilePath, azVault, objectName) => {
-    const file = await (0, promises_1.readFile)((0, path_1.resolve)(sourceFilePath), 'utf-8');
-    const yamlFile = (0, yaml_1.parse)(file);
-    const envVariables = yamlFile[objectName];
-    const envVariableKeys = Object.keys(envVariables);
-    /**
-     * fetch all values
-     */
-    utils_1.log.info(`start fetching all values from the provided ${constants_1.SOURCE_FILENAME} file from ${azVault}...`);
-    const envFileEntries = {};
-    for await (const envVariableKey of envVariableKeys) {
-        const azureEnvKey = envVariables[envVariableKey];
+    if (!VAULT_NAME.test(azVault)) {
+        throw new Error(`"${azVault}" is not a valid Key Vault name (3-24 letters, digits, dashes)`);
+    }
+    const mapping = (0, exports.readSecretMapping)(await (0, promises_1.readFile)(sourceFilePath, 'utf-8'), objectName, sourceFilePath);
+    utils_1.log.info(`Fetching ${Object.keys(mapping).length} secrets from ${azVault}...`);
+    const secrets = {};
+    const failed = [];
+    for (const [envKey, secretName] of Object.entries(mapping)) {
         try {
-            utils_1.log.info(`Fetching value of ${azureEnvKey}...`);
-            const { stdout, stderr } = await exec(`az keyvault secret show --name "${azureEnvKey}" --vault-name "${azVault}"`);
-            if (stderr) {
-                utils_1.log.error(`Could not create env variable due to: ${stderr}`);
-            }
-            else {
-                const secretResponse = JSON.parse(stdout);
-                envFileEntries[envVariableKey] = secretResponse.value;
-            }
+            utils_1.log.info(`Fetching value of ${secretName}...`);
+            // No shell, so args are never interpreted. Windows needs a shell to resolve az.cmd; names are validated above.
+            const { stdout } = await execFile('az', [
+                'keyvault',
+                'secret',
+                'show',
+                '--name',
+                secretName,
+                '--vault-name',
+                azVault,
+                '--query',
+                'value',
+                '-o',
+                'json',
+            ], { shell: process.platform === 'win32' });
+            secrets[envKey] = JSON.parse(stdout);
         }
         catch (error) {
-            utils_1.log.error(`Could not create env variable ${envVariableKey} due to ${error}`);
+            const reason = error.stderr?.trim() || error.message;
+            utils_1.log.error(`Could not fetch ${secretName} for ${envKey}: ${reason}`);
+            failed.push(envKey);
         }
     }
-    return envFileEntries;
+    return { secrets, failed };
 };
 exports.getVaultSecrets = getVaultSecrets;

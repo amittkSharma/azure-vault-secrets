@@ -1,22 +1,40 @@
-import * as fs from 'fs';
-import { readFileSync } from 'fs';
-import path from 'path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { parse } from 'yaml';
-import { log } from './logger';
+import type { ConfigFile } from '../types';
 
-export const readConfigFile = (fileName: string) => {
-  const filePath = path.join(process.cwd(), fileName);
+const isMap = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
 
-  if (!fs.existsSync(filePath)) {
+// Paths inside the config are resolved relative to the config file, so it works from anywhere.
+export const readConfigFile = (filePath: string): ConfigFile | undefined => {
+  if (!existsSync(filePath)) {
     return undefined;
   }
 
+  // A broken config is an error, not a reason to silently fall back to the prompts.
+  let config: unknown;
   try {
-    const file = readFileSync(filePath, 'utf-8');
-    const content = parse(file);
-
-    return content;
+    config = parse(readFileSync(filePath, 'utf-8'));
   } catch (error) {
-    log.error(`Failed to read the configuration file, ${(error as Error).message}`);
+    throw new Error(`Failed to read ${filePath}: ${(error as Error).message}`);
   }
+  if (!isMap(config)) {
+    throw new Error(`${filePath} must be a YAML mapping`);
+  }
+  const { environments } = config;
+  if (
+    environments !== undefined &&
+    (!isMap(environments) || Object.values(environments).some(v => typeof v !== 'string'))
+  ) {
+    throw new Error(`"environments" in ${filePath} must map environment names to vault names`);
+  }
+
+  const { completeSourceFilePath: source, completeTargetFilePath: target } = config as ConfigFile;
+  const dir = dirname(filePath);
+  return {
+    ...(config as ConfigFile),
+    completeSourceFilePath: source && resolve(dir, source),
+    completeTargetFilePath: target && resolve(dir, target),
+  };
 };

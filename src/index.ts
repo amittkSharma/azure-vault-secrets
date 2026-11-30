@@ -1,14 +1,17 @@
+#!/usr/bin/env node
 import { launchProcess } from './services';
-
+import { HELP } from './services/options';
 import { log } from './utils';
 
-const launchApp = async () => {
-  await launchProcess();
-};
+const args = process.argv.slice(2);
 
-launchApp()
-  .then(() => log.info(`Successfully fetched the secrets from the vault `))
-  .catch((error: Error) =>
-    log.error(`Failed to fetch the secrets from the vault, because: ${error.message}`),
-  )
-  .finally(() => log.info(`Closing application`));
+if (args.includes('--help') || args.includes('-h')) {
+  process.stdout.write(HELP);
+} else {
+  launchProcess(args)
+    .then(() => log.info(`Successfully fetched the secrets from the vault`))
+    .catch((error: Error) => {
+      log.error(`Failed to fetch the secrets from the vault, because: ${error.message}`);
+      process.exitCode = 1;
+    });
+}

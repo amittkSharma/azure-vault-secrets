@@ -1,41 +1,269 @@
-# azure-vault-secrets
+# azure-keyvault-env
 
-## Introduction
+Pull secrets from [Azure Key Vault](https://learn.microsoft.com/en-us/azure/key-vault/general/overview) into a local
+`.env` file in one command, driven by the `values.yaml` your Helm chart already has.
 
-This module "azure-vault-secrets" will enhance the developer experience working with [Azure Key Vault](https://learn.microsoft.com/en-us/azure/key-vault/general/overview). This module will fetch secrets from the azure key vault and create a environment (.env) file.
+> Formerly published as `azure-vault-secrets`. See [Migrating from azure-vault-secrets 0.0.x](#migrating-from-azure-vault-secrets-00x).
 
-In order to use this module, there are few pre-requisites that must be observed on the development/deployment machines
+```sh
+npx azure-keyvault-env --vault my-vault
+# Done! ✨ 30 secrets written to /path/to/project/.env
+```
 
-### Pre-requisites
+## Contents
 
-- Must have Azure subscription or Azure free account
-- Install Azure CLI, [Installation Guide](https://learn.microsoft.com/en-us/cli/azure/install-azure-cli)
+- [How it works](#how-it-works)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [The values.yaml file](#the-valuesyaml-file)
+- [Command-line options](#command-line-options)
+- [Configuration file (azureVault.yaml)](#configuration-file-azurevaultyaml)
+- [Environments (--env)](#environments---env)
+- [How the .env file is written](#how-the-env-file-is-written)
+- [Exit codes](#exit-codes)
+- [Integration](#integration)
+- [Migrating from azure-vault-secrets 0.0.x](#migrating-from-azure-vault-secrets-00x)
+- [Security](#security)
+- [Development](#development)
 
-### Features
+## How it works
 
-- Enhance developer experience
-- Minimum mandatory input from the user
-- The existing .env file will not be overridden
-- Secret keys should be present in yaml format, in "values.yaml" file
-- An environment file (.env) file will be created for the secret values
+1. Reads a mapping of `ENV_VAR_NAME: key-vault-secret-name` from a YAML file (by default the `serviceConfig` object in
+   `values.yaml`).
+2. Fetches each secret from the Key Vault with your Azure CLI login.
+3. Writes them to `.env`, updating keys it manages in place and keeping every other line.
 
-### Parameters
+## Requirements
 
-Only a minimal set of input is required by the module to complete it's task effectively and efficiently. The module also provides hints and will work with default values in case optional parameters are not provided.
+- Node.js 20 or later
+- [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/install-azure-cli), signed in (`az login`)
+- Read access to the secrets: the **Key Vault Secrets User** role (RBAC vaults) or a `get` secret access policy
 
-| S.No | Parameter Name  | Input     | Default Value          | Description                                                                                                                                                                                                                                           |
-| ---- | --------------- | --------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1.   | Vault Name      | Mandatory | -                      | Name of the azure key vault from where secrets will be fetched                                                                                                                                                                                        |
-| 2.   | Source Location | Optional  | Project toot directory | It is the location of the yaml file that contains the secret keys. If the location is not provided the module will look for "values.yaml" file in project root directory. <b>Note:</b> The secret keys must be present in the file name "values.yaml" |
-| 3.   | Target Location | Optional  | Project toot directory | It is the location of .env file creation, if location is not provided the file will be created in the root directory|
-| 4.   | Object Name     | Optional  | serviceConfig| This is the top object under which other secret keys are present                                                              |
+## Installation
 
-### Configuration
+Run it without installing:
 
-- The package also works with a configuration file 'azureVault.yaml'
-- Package will ask user confirmation, if provided the configuration file will be created in the root directory
-- If the configuration file is present no questions will be asked
+```sh
+npx azure-keyvault-env --help
+```
 
-### License
+Or add it to a project so everyone uses the same version:
+
+```sh
+npm install --save-dev azure-keyvault-env
+# or: yarn add -D azure-keyvault-env
+```
+
+The package installs two equivalent commands: `azure-keyvault-env` and the short `akv-env`
+(plus `pullAzureSecrets` for backwards compatibility).
+
+## Quick start
+
+**Interactive (first time):** run it without arguments in a terminal. It asks for the vault, the location of
+`values.yaml`, the output location and the YAML object name, and offers to save the answers to `azureVault.yaml` so later
+runs need no input.
+
+```sh
+npx azure-keyvault-env
+```
+
+**Non-interactive (scripts and CI):** pass what you need as flags. Nothing is ever prompted when there is no terminal.
+
+```sh
+npx azure-keyvault-env --vault my-vault --path serviceConfig/values.yaml --outDir .
+```
+
+## The values.yaml file
+
+Each entry under the object (default `serviceConfig`) maps an environment variable name to a Key Vault secret name.
+Other top-level keys (e.g. Helm `resources`) are ignored.
+
+```yaml
+serviceConfig:
+  DATABASE_URL: 'my-service-database-url'
+  REDIS_KEY: 'shared-redis-key'
+  SERVICE_PRIVATE_KEY: 'my-service-private-key'
+```
+
+Rules, checked before anything is fetched:
+
+- Environment variable names: letters, digits and `_`, not starting with a digit.
+- Secret names: letters, digits and `-` (Azure's own naming rules).
+
+## Command-line options
+
+| Option | Description | Default |
+| --- | --- | --- |
+| `--vault <name>` | Key Vault name. Overrides `--env` and `azureVault.yaml`. | from config |
+| `--env <name>` | Use the vault mapped to `<name>` under `environments:` in `azureVault.yaml`. | — |
+| `--source <path>` | `values.yaml` file, or a directory containing it. Alias: `--path`. | `.` |
+| `--target <path>` | `.env` file, or a directory to write `.env` into (a path ending in `/` is a directory). | `.` |
+| `--outDir <dir>` | Directory to write `.env` into. | — |
+| `--object <name>` | Top-level YAML object that holds the mapping. | `serviceConfig` |
+| `--config <file>` | Configuration file. Must exist when given explicitly. | `./azureVault.yaml` |
+| `-h`, `--help` | Show help. | — |
+
+**Precedence:** flags > `--env` > `azureVault.yaml` > defaults.
+
+**When does it prompt?** Only when no vault is known **and** it runs in an interactive terminal:
+
+- nothing configured and no flags → the full first-run wizard (can save `azureVault.yaml`);
+- flags given but no vault → asks for the vault only.
+
+Without a terminal it fails with a clear message instead of waiting for input. Unknown or misspelled flags are rejected.
+
+## Configuration file (azureVault.yaml)
+
+All keys are optional; flags fill in or override anything missing.
+
+| Key | Description |
+| --- | --- |
+| `azVault` | Vault used when neither `--vault` nor `--env` is given. |
+| `objectName` | YAML object holding the mapping (default `serviceConfig`). |
+| `completeSourceFilePath` | Path to `values.yaml`. |
+| `completeTargetFilePath` | Path to the `.env` file to write. |
+| `environments` | Map of environment name → vault name, used by `--env`. |
+
+Paths are resolved **relative to the configuration file itself**, so the file can be committed and works on every
+machine and from any working directory. (Absolute paths written by 0.0.x still work.)
+
+```yaml
+azVault: my-test-vault
+objectName: serviceConfig
+completeSourceFilePath: serviceConfig/values.yaml
+completeTargetFilePath: .env
+environments:
+  test: my-test-vault
+  stage: my-stage-vault
+  prod: my-prod-vault
+```
+
+## Environments (--env)
+
+With an `environments:` map in `azureVault.yaml`:
+
+```sh
+npx azure-keyvault-env               # azVault (my-test-vault)
+npx azure-keyvault-env --env stage   # my-stage-vault
+npx azure-keyvault-env --env prod --target .env.prod
+npx azure-keyvault-env --env prod --vault other-vault   # --vault wins
+```
+
+An unknown name fails and lists the configured ones.
+
+## How the .env file is written
+
+- **Merged, not appended.** Keys from the mapping are updated in place (keeping their position); duplicates of those keys
+  left by older tools are removed. Every other line — your own variables, comments — is kept. Running it twice gives the
+  same file.
+- **Keys removed from `values.yaml` are not deleted** from `.env`; remove them by hand if needed.
+- **Values are quoted** so special characters (`#`, `=`, spaces, quotes) and multiline values such as PEM keys load
+  exactly through [dotenv](https://github.com/motdotla/dotenv) and other dotenv-compatible loaders. Values that cannot be
+  written safely stop the run with an error instead of corrupting the file. Note that `docker --env-file` does not
+  understand quotes.
+- **Owner-only permissions.** The file is created with mode `0600`, and an existing `.env` is tightened to `0600`.
+- **Secret values are never logged.** Logs contain secret names only.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | All secrets fetched and written. |
+| `1` | Anything failed: invalid input or configuration, Azure error, or **some secrets could not be fetched**. Secrets that were fetched are still written; the error lists the missing keys. |
+
+## Integration
+
+### package.json script
+
+```json
+{
+  "scripts": {
+    "pull-secrets": "azure-keyvault-env --path=serviceConfig/values.yaml"
+  }
+}
+```
+
+Arguments after the script name are passed through, so with an `environments:` map:
+
+```sh
+yarn pull-secrets              # default vault
+yarn pull-secrets --env=stage  # npm: npm run pull-secrets -- --env=stage
+```
+
+### Replacing a custom "create .env from values.yaml" script
+
+Many teams have a script that loops over `values.yaml` and calls `az keyvault secret show`. The common flags map
+directly:
+
+| Typical script | azure-keyvault-env |
+| --- | --- |
+| `--path=serviceConfig/values.yaml` | `--path=serviceConfig/values.yaml` |
+| `--outDir=out` | `--outDir=out` |
+| `--env=stage` with vault names hard-coded in the script | `--env=stage` with an `environments:` map in `azureVault.yaml` |
+
+Existing `.env` files keep working: managed keys are updated in place, other lines (including marker comments from the
+old script) are kept.
+
+### GitHub Actions
+
+```yaml
+permissions:
+  id-token: write
+  contents: read
+steps:
+  - uses: actions/checkout@v4
+  - uses: azure/login@v2
+    with:
+      client-id: ${{ secrets.AZURE_CLIENT_ID }}
+      tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+      subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+  - run: npx azure-keyvault-env --env test
+```
+
+### Azure Pipelines
+
+```yaml
+- task: AzureCLI@2
+  inputs:
+    azureSubscription: my-service-connection
+    scriptType: bash
+    scriptLocation: inlineScript
+    inlineScript: npx azure-keyvault-env --env test
+```
+
+## Migrating from azure-vault-secrets 0.0.x
+
+| 0.0.x | 0.1.0 |
+| --- | --- |
+| `npm i azure-vault-secrets` | `npm i azure-keyvault-env` |
+| `pullAzureSecrets` (did not install correctly) | `azure-keyvault-env` / `akv-env` (`pullAzureSecrets` still works) |
+| Values written unquoted, appended on every run | Values quoted; keys updated in place |
+| Exit code `0` even when secrets failed | Exit code `1` on any failure |
+| `azureVault.yaml` stored absolute paths | Relative to the config file (old absolute paths still work) |
+| Always interactive without a config | Flags for non-interactive use; `--env` profiles |
+
+Your existing `azureVault.yaml` and `values.yaml` work unchanged. The first run rewrites the managed keys in `.env` in the
+new quoted format and removes the duplicates older versions appended.
+
+## Security
+
+- `az` is called without a shell, and vault and secret names are validated against Azure's naming rules before any call,
+  so values from `values.yaml` cannot inject shell commands.
+- `.env` is owner-only (`0600`) and should be in `.gitignore`.
+- Secret values never appear in logs.
+
+## Development
+
+```sh
+yarn install
+yarn build      # compile to build/
+yarn test       # node:test
+yarn lint       # Biome (lint) + Prettier (format check)
+yarn lint:fix
+yarn types      # tsc --noEmit
+```
+
+## License
 
 MIT
