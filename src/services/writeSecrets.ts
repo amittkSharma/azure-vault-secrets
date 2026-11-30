@@ -1,36 +1,48 @@
-import { existsSync, readFileSync } from 'fs';
-import { writeFile } from 'fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { log } from '../utils';
 
-const readDotEnvFile = (filepath: string) => {
-  if (existsSync(filepath)) {
-    const baseContent = readFileSync(filepath, 'utf8');
+const KEY_LINE = /^\s*(?:export\s+)?([\w.-]+)\s*=/;
 
-    // if (baseContent.includes(HEADER)) {
-    //   const start = baseContent.indexOf(HEADER);
-    //   const end = baseContent.indexOf(FOOTER) + FOOTER.length || baseContent.length;
-
-    //   baseContent = baseContent.slice(0, start) + baseContent.slice(end);
-    // }
-
-    return `${baseContent.trim()}\n`;
+// Quote so `dotenv` reads the exact value back. Single quotes are literal; double quotes expand \n.
+export const encodeValue = (key: string, value: string) => {
+  const multiline = /[\r\n]/.test(value);
+  if (!multiline && !value.includes("'")) return `'${value}'`;
+  if (!value.includes('"') && !/\\[nr]/.test(value)) {
+    return `"${value.replace(/\r/g, '\\r').replace(/\n/g, '\\n')}"`;
   }
-
-  return '';
+  if (!multiline && !value.includes('`')) return `\`${value}\``;
+  throw new Error(
+    `${key}: value can't be written to .env safely (contains newlines plus quotes or "\\n")`,
+  );
 };
 
-export const writeSecrets = async (envFileEntries: { [key: string]: string }, filePath: string) => {
-  const existingContent = readDotEnvFile(filePath);
+// Vault-managed keys are updated in place (first occurrence) and later duplicates dropped; other lines are kept.
+export const mergeEnv = (existing: string, secrets: Record<string, string>) => {
+  const written = new Set<string>();
+  const lines = existing.split(/\r?\n/).flatMap(line => {
+    const key = line.match(KEY_LINE)?.[1];
+    if (key === undefined || !(key in secrets)) return [line];
+    if (written.has(key)) return [];
+    written.add(key);
+    return [`${key}=${encodeValue(key, secrets[key])}`];
+  });
 
-  /**
-   * create env file
-   */
-  if (Object.keys(envFileEntries).length > 0) {
-    const content = Object.keys(envFileEntries)
-      .map(key => `${key}=${envFileEntries[key]}`)
-      .join('\n');
-
-    await writeFile(filePath, [existingContent, content].join('\n'));
-    log.info('Done! ✨\n.env file successfully created');
+  while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
+  for (const key of Object.keys(secrets)) {
+    if (!written.has(key)) lines.push(`${key}=${encodeValue(key, secrets[key])}`);
   }
+
+  return `${lines.join('\n')}\n`;
+};
+
+export const writeSecrets = async (secrets: Record<string, string>, filePath: string) => {
+  if (Object.keys(secrets).length === 0) return;
+
+  const existing = await readFile(filePath, 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return '';
+    throw error;
+  });
+
+  await writeFile(filePath, mergeEnv(existing, secrets));
+  log.info(`Done! ✨ ${Object.keys(secrets).length} secrets written to ${filePath}`);
 };

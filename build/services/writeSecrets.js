@@ -1,32 +1,52 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.writeSecrets = void 0;
-const fs_1 = require("fs");
-const promises_1 = require("fs/promises");
+exports.writeSecrets = exports.mergeEnv = exports.encodeValue = void 0;
+const promises_1 = require("node:fs/promises");
 const utils_1 = require("../utils");
-const readDotEnvFile = (filepath) => {
-    if ((0, fs_1.existsSync)(filepath)) {
-        const baseContent = (0, fs_1.readFileSync)(filepath, 'utf8');
-        // if (baseContent.includes(HEADER)) {
-        //   const start = baseContent.indexOf(HEADER);
-        //   const end = baseContent.indexOf(FOOTER) + FOOTER.length || baseContent.length;
-        //   baseContent = baseContent.slice(0, start) + baseContent.slice(end);
-        // }
-        return `${baseContent.trim()}\n`;
+const KEY_LINE = /^\s*(?:export\s+)?([\w.-]+)\s*=/;
+// Quote so `dotenv` reads the exact value back. Single quotes are literal; double quotes expand \n.
+const encodeValue = (key, value) => {
+    const multiline = /[\r\n]/.test(value);
+    if (!multiline && !value.includes("'"))
+        return `'${value}'`;
+    if (!value.includes('"') && !/\\[nr]/.test(value)) {
+        return `"${value.replace(/\r/g, '\\r').replace(/\n/g, '\\n')}"`;
     }
-    return '';
+    if (!multiline && !value.includes('`'))
+        return `\`${value}\``;
+    throw new Error(`${key}: value can't be written to .env safely (contains newlines plus quotes or "\\n")`);
 };
-const writeSecrets = async (envFileEntries, filePath) => {
-    const existingContent = readDotEnvFile(filePath);
-    /**
-     * create env file
-     */
-    if (Object.keys(envFileEntries).length > 0) {
-        const content = Object.keys(envFileEntries)
-            .map(key => `${key}=${envFileEntries[key]}`)
-            .join('\n');
-        await (0, promises_1.writeFile)(filePath, [existingContent, content].join('\n'));
-        utils_1.log.info('Done! ✨\n.env file successfully created');
+exports.encodeValue = encodeValue;
+// Vault-managed keys are updated in place (first occurrence) and later duplicates dropped; other lines are kept.
+const mergeEnv = (existing, secrets) => {
+    const written = new Set();
+    const lines = existing.split(/\r?\n/).flatMap(line => {
+        const key = line.match(KEY_LINE)?.[1];
+        if (key === undefined || !(key in secrets))
+            return [line];
+        if (written.has(key))
+            return [];
+        written.add(key);
+        return [`${key}=${(0, exports.encodeValue)(key, secrets[key])}`];
+    });
+    while (lines.length > 0 && lines[lines.length - 1].trim() === '')
+        lines.pop();
+    for (const key of Object.keys(secrets)) {
+        if (!written.has(key))
+            lines.push(`${key}=${(0, exports.encodeValue)(key, secrets[key])}`);
     }
+    return `${lines.join('\n')}\n`;
+};
+exports.mergeEnv = mergeEnv;
+const writeSecrets = async (secrets, filePath) => {
+    if (Object.keys(secrets).length === 0)
+        return;
+    const existing = await (0, promises_1.readFile)(filePath, 'utf8').catch((error) => {
+        if (error.code === 'ENOENT')
+            return '';
+        throw error;
+    });
+    await (0, promises_1.writeFile)(filePath, (0, exports.mergeEnv)(existing, secrets));
+    utils_1.log.info(`Done! ✨ ${Object.keys(secrets).length} secrets written to ${filePath}`);
 };
 exports.writeSecrets = writeSecrets;

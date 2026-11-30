@@ -2,7 +2,6 @@
   "name": "azure-vault-secrets",
   "version": "0.0.6",
   "description": "Package responsible for fetching the azure vault secrets",
-  "main": "index.js",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/amittkSharma/azure-vault-secrets.git"
@@ -11,23 +10,30 @@
   "license": "MIT",
   "private": false,
   "bin": {
-    "pullAzureSecrets": "node ./build/index.js"
+    "azure-vault-secrets": "build/index.js",
+    "pullAzureSecrets": "build/index.js"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "scripts": {
-    "start": "yarn ts-node src/index.ts",
+    "start": "ts-node src/index.ts",
     "build": "tsc --project tsconfig.json",
-    "lint": "eslint src",
-    "lint:fix": "eslint --fix src",
+    "test": "node --test --require ts-node/register \"src/**/*.test.ts\"",
+    "lint": "biome lint && prettier --check src",
+    "lint:fix": "biome lint --write && prettier --write src",
+    "types": "tsc --noEmit",
     "release": "commit-and-tag-version"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@tsconfig/node20": "^20.1.4",
     "@types/node": "^20.14.8",
     "@types/pino": "^7.0.5",
     "commit-and-tag-version": "^12.4.1",
-    "eslint-prettier-configs": "^0.0.6",
+    "dotenv": "16",
+    "prettier": "3.10.1",
     "ts-node": "^10.9.2",
-    "tslib": "^2.6.3",
     "typescript": "^5.5.2"
   },
   "dependencies": {

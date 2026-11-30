@@ -1,12 +1,11 @@
-import * as path from 'path';
+import * as path from 'node:path';
 import writeYamlFile from 'write-yaml-file';
-import { log } from './logger';
 
-export const writeFile = (fileName: string, content: object) => {
+export const writeFile = async (fileName: string, content: object) => {
+  const filePath = path.join(process.cwd(), fileName);
   try {
-    const filePath = path.join(process.cwd(), fileName);
-    writeYamlFile(filePath, content);
+    await writeYamlFile(filePath, content);
   } catch (error) {
-    log.error(`Failed to create the file, ${(error as Error).message}`);
+    throw new Error(`Failed to create ${filePath}: ${(error as Error).message}`);
   }
 };

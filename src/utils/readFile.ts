@@ -1,22 +1,19 @@
-import * as fs from 'fs';
-import { readFileSync } from 'fs';
-import path from 'path';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { parse } from 'yaml';
-import { log } from './logger';
+import type { UserInput } from '../types';
 
-export const readConfigFile = (fileName: string) => {
+export const readConfigFile = (fileName: string): UserInput | undefined => {
   const filePath = path.join(process.cwd(), fileName);
 
-  if (!fs.existsSync(filePath)) {
+  if (!existsSync(filePath)) {
     return undefined;
   }
 
+  // A broken config is an error, not a reason to silently fall back to the prompts.
   try {
-    const file = readFileSync(filePath, 'utf-8');
-    const content = parse(file);
-
-    return content;
+    return parse(readFileSync(filePath, 'utf-8'));
   } catch (error) {
-    log.error(`Failed to read the configuration file, ${(error as Error).message}`);
+    throw new Error(`Failed to read ${filePath}: ${(error as Error).message}`);
   }
 };

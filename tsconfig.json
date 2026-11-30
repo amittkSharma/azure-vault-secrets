@@ -9,7 +9,6 @@
     "noImplicitReturns": true,
     "strictNullChecks": true,
     "forceConsistentCasingInFileNames": true,
-    "importHelpers": true,
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
     "moduleResolution": "node",
@@ -27,7 +26,6 @@
     "rootDir": "src",
     "downlevelIteration": true,
     "allowUnusedLabels": false,
-    "noEmitHelpers": true,
     "noFallthroughCasesInSwitch": true,
     "noImplicitThis": true,
     "noUnusedLocals": true,
@@ -38,5 +36,5 @@
     "resolveJsonModule": true
   },
   "include": ["src/**/*", "src/**/*.json"],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "src/**/*.test.ts"]
 }

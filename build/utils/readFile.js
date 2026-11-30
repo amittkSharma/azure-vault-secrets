@@ -1,24 +1,23 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.readConfigFile = void 0;
-const tslib_1 = require("tslib");
-const fs = tslib_1.__importStar(require("fs"));
-const fs_1 = require("fs");
-const path_1 = tslib_1.__importDefault(require("path"));
+const node_fs_1 = require("node:fs");
+const node_path_1 = __importDefault(require("node:path"));
 const yaml_1 = require("yaml");
-const logger_1 = require("./logger");
 const readConfigFile = (fileName) => {
-    const filePath = path_1.default.join(process.cwd(), fileName);
-    if (!fs.existsSync(filePath)) {
+    const filePath = node_path_1.default.join(process.cwd(), fileName);
+    if (!(0, node_fs_1.existsSync)(filePath)) {
         return undefined;
     }
+    // A broken config is an error, not a reason to silently fall back to the prompts.
     try {
-        const file = (0, fs_1.readFileSync)(filePath, 'utf-8');
-        const content = (0, yaml_1.parse)(file);
-        return content;
+        return (0, yaml_1.parse)((0, node_fs_1.readFileSync)(filePath, 'utf-8'));
     }
     catch (error) {
-        logger_1.log.error(`Failed to read the configuration file, ${error.message}`);
+        throw new Error(`Failed to read ${filePath}: ${error.message}`);
     }
 };
 exports.readConfigFile = readConfigFile;

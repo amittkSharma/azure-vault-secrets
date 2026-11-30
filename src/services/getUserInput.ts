@@ -1,13 +1,13 @@
 import { confirm, input } from '@inquirer/prompts';
 
-import { join } from 'path';
+import { join, relative } from 'node:path';
 import {
   CONFIGURATION_FILE_NAME,
   SOURCE_FILENAME,
   TARGET_FILENAME,
   TOP_OBJECT_NAME,
 } from '../constants';
-import { UserInput } from '../types';
+import type { UserInput } from '../types';
 import { log, writeFile } from '../utils';
 import { validateDir } from './validateDir';
 import { isInputFileExists } from './validateInputFile';
@@ -57,7 +57,12 @@ export const getUserInput = async (): Promise<UserInput> => {
   };
 
   if (confirmConfigFileCreation) {
-    writeFile(CONFIGURATION_FILE_NAME, userInput);
+    // Relative paths keep azureVault.yaml portable across machines and clones.
+    await writeFile(CONFIGURATION_FILE_NAME, {
+      ...userInput,
+      completeSourceFilePath: relative(process.cwd(), sourceFilePath),
+      completeTargetFilePath: relative(process.cwd(), targetFilePath),
+    });
   } else {
     log.warn(`In the absence of configuration file, questions will be asked again!!!`);
   }

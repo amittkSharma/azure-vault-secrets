@@ -1,4 +1,4 @@
-import * as fs from 'fs';
+import * as fs from 'node:fs';
 
 export const validateDir = (sourceDirectory: string, targetDirectory: string) => {
   if (!fs.existsSync(sourceDirectory)) {
