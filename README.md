@@ -102,16 +102,22 @@ serviceConfig:
   DATABASE_URL: my-service-database-url
 ```
 
-The file is checked before anything is fetched. Every problem is reported in one run, and nothing is written if any
-check fails.
+The file is checked before anything is fetched, and `az` is never called if a check fails. Every problem is reported in
+one run with its line number, and nothing is written.
 
 | Rule | Example error |
 | --- | --- |
-| Valid YAML, a single document, no duplicate keys | `values.yaml is not valid YAML: Map keys must be unique at line 3` |
+| Valid YAML, a single document | `values.yaml is not valid YAML: …` |
+| No duplicate keys anywhere in the file (all listed, with path and lines) | `Duplicate keys in values.yaml:`<br>`- serviceConfig.KEY_42 (lines 45, 204, 206)` |
 | The object exists, is a mapping and is not empty | `values.yaml has no "serviceConfig" object …` / `"serviceConfig" in values.yaml is empty` |
-| Variable names: letters, digits, `_`; not starting with a digit | `"MY-KEY" is not a valid environment variable name …` |
-| Values are text, not numbers, booleans, lists, nested objects or empty | `A: expected a secret name, got a number (123); put it in quotes if it is the secret name` |
-| Secret names: 1–127 letters, digits, `-` (Azure's naming rules) | `DB: "has space" is not a valid Key Vault secret name (1-127 letters, digits, dashes)` |
+| Variable names: letters, digits and `_` only; not starting with a digit | `line 4: "MY-KEY" contains "-"; variable names may only use letters, digits and _` |
+| Values are text, not numbers, booleans, lists, nested objects or empty | `line 2: A: expected a secret name, got a number (123); put it in quotes if it is the secret name` |
+| Secret names: letters, digits and `-` only, up to 127 characters (Azure's naming rules) | `line 5: DB: secret name "x; rm -rf ~" contains ";" " " "~"; Key Vault secret names may only use letters, digits and -` |
+
+**Special characters:** apart from letters and digits, the only characters accepted are `_` in variable names and `-` in
+secret names. Everything else (spaces, tabs, newlines, quotes, `$ ; & | = # ~` and all other symbols) is rejected, and
+the error names the exact character. Variable names can't contain `-` because shells and `docker --env-file` don't
+accept it; secret names can't contain `_` because Azure doesn't allow it.
 
 Whether each secret exists in the vault is only known when fetching: missing secrets are listed at the end and the
 command exits with `1`.

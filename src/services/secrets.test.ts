@@ -60,7 +60,6 @@ test('YAML: accepted shapes', () => {
 
 test('YAML: structural errors', () => {
   assert.throws(() => read('a: ['), /not valid YAML/);
-  assert.throws(() => read('serviceConfig:\n  DB: a\n  DB: b\n'), /Map keys must be unique/);
   assert.throws(() => read('serviceConfig:\n  DB: a\n---\nother: 1\n'), /not valid YAML/);
   assert.throws(() => read(''), /no "serviceConfig" object/);
   assert.throws(() => read('app: {}\n'), /no "serviceConfig" object/);
@@ -69,33 +68,87 @@ test('YAML: structural errors', () => {
   assert.throws(() => read('serviceConfig: {}\n'), /is empty/);
 });
 
-test('YAML: value errors say what is wrong', () => {
+test('YAML: duplicate keys are listed by name, path and line', () => {
+  const yaml = [
+    'app:', //                1
+    '  replicas: 1', //       2
+    '  replicas: 2', //       3
+    'serviceConfig:', //      4
+    '  DB: a', //             5
+    '  API: b', //            6
+    '  DB: c', //             7
+    '  API: d', //            8
+    '  DB: e', //             9
+  ].join('\n');
+  assert.throws(
+    () => read(yaml),
+    (error: Error) => {
+      assert.equal(
+        error.message,
+        'Duplicate keys in v.yaml:\n' +
+          '  - app.replicas (lines 2, 3)\n' +
+          '  - serviceConfig.DB (lines 5, 7, 9)\n' +
+          '  - serviceConfig.API (lines 6, 8)',
+      );
+      return true;
+    },
+  );
+});
+
+test('YAML: value errors say what is wrong, with line numbers', () => {
   const cases: [string, RegExp][] = [
-    ['DB: 123', /DB: expected a secret name, got a number \(123\); put it in quotes/],
+    ['DB: 123', /line 2: DB: expected a secret name, got a number \(123\); put it in quotes/],
     ['DB: true', /DB: expected a secret name, got a boolean/],
     ['DB:', /DB: expected a secret name, got an empty value/],
     ['DB: ""', /DB: secret name is empty/],
     ['DB: [a, b]', /DB: expected a secret name, got a list/],
     ['DB:\n    x: y', /DB: expected a secret name, got a nested object/],
-    ['DB: has space', /DB: "has space" is not a valid Key Vault secret name/],
-    [`DB: ${'a'.repeat(128)}`, /is not a valid Key Vault secret name \(1-127/],
-    ['1BAD: x', /"1BAD" is not a valid environment variable name/],
-    ['MY-KEY: x', /"MY-KEY" is not a valid environment variable name/],
+    [`DB: ${'a'.repeat(128)}`, /DB: secret name is longer than 127 characters/],
+    ['1BAD: x', /line 2: "1BAD" must not start with a digit/],
   ];
   for (const [entry, expected] of cases) {
     assert.throws(() => read(`serviceConfig:\n  ${entry}\n`), expected, entry);
   }
-  // All problems are reported in one run.
-  assert.throws(() => read('serviceConfig:\n  A: 1\n  B:\n  C: ok-name\n'), /A: .*\n.*B: /);
+  // All problems are reported in one run, each with its line.
+  assert.throws(
+    () => read('serviceConfig:\n  A: 1\n  B:\n  C: ok-name\n'),
+    /line 2: A: .*\n.*line 3: B: /,
+  );
+});
+
+test('special characters: only - in secret names and _ in variable names', () => {
+  // Every printable ASCII special character, plus space, tab and newline.
+  const specials = [...' !"#$%&\'()*+,./:;<=>?@[\\]^`{|}~\t\n'];
+  // JSON strings are valid YAML double-quoted scalars, so any character can be written.
+  const rejects = (yaml: string, expected: string) =>
+    assert.throws(
+      () => read(yaml),
+      (error: Error) => error.message.includes(expected),
+      expected,
+    );
+  for (const char of [...specials, '_']) {
+    rejects(
+      `serviceConfig:\n  DB: ${JSON.stringify(`a${char}b`)}\n`,
+      `contains ${JSON.stringify(char)}; Key Vault secret names may only use letters, digits and -`,
+    );
+  }
+  for (const char of [...specials, '-']) {
+    rejects(
+      `serviceConfig:\n  ${JSON.stringify(`A${char}B`)}: ok-name\n`,
+      `contains ${JSON.stringify(char)}; variable names may only use letters, digits and _`,
+    );
+  }
+  // Allowed: - in secret names, _ in variable names, letters and digits in both.
+  assert.deepEqual(read('serviceConfig:\n  My_Key_2: my-secret-2\n'), { My_Key_2: 'my-secret-2' });
 });
 
 test('FIX-2: shell metacharacters in names are rejected before reaching az', () => {
   assert.throws(
-    () => readSecretMapping("serviceConfig:\n  DB: 'x\"; rm -rf ~'\n", 'serviceConfig', 'v.yaml'),
-    /not a valid Key Vault secret name/,
+    () => read("serviceConfig:\n  DB: 'x\"; rm -rf ~'\n"),
+    /secret name "x\\"; rm -rf ~" contains "\\"" ";" " " "~"/,
   );
   assert.throws(
-    () => readSecretMapping('serviceConfig:\n  1BAD: x\n', 'serviceConfig', 'v.yaml'),
-    /environment variable/,
+    () => read('serviceConfig:\n  "A=B\\nC": x\n'),
+    /contains "=" "\\n"; variable names/,
   );
 });

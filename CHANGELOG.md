@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## 0.1.3 (2026-12-01)
+
+
+### Features
+
+* duplicate keys are listed by name, full path and line numbers (e.g. `serviceConfig.KEY_42 (lines 45, 204, 206)`), all in one run, anywhere in the file
+* every entry error includes its line number
+* special-character errors name the exact characters found (shown escaped, so tabs and newlines are visible)
+
+
+### Bug Fixes
+
+* the special-character rule is stated explicitly: only `_` in variable names and `-` in secret names are allowed besides letters and digits; covered by a test for every printable special character plus space, tab and newline
+
 ## 0.1.2 (2026-12-01)
 
 
