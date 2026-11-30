@@ -1,8 +1,10 @@
-# azure-vault-secrets
+# azure-keyvault-env
+
+> Formerly published as `azure-vault-secrets`.
 
 ## Introduction
 
-This module "azure-vault-secrets" will enhance the developer experience working with [Azure Key Vault](https://learn.microsoft.com/en-us/azure/key-vault/general/overview). This module will fetch secrets from the azure key vault and create a environment (.env) file.
+This module "azure-keyvault-env" will enhance the developer experience working with [Azure Key Vault](https://learn.microsoft.com/en-us/azure/key-vault/general/overview). This module will fetch secrets from the azure key vault and create a environment (.env) file.
 
 In order to use this module, there are few pre-requisites that must be observed on the development/deployment machines
 
@@ -23,7 +25,8 @@ In order to use this module, there are few pre-requisites that must be observed 
 ### Usage
 
 ```sh
-npx azure-vault-secrets
+npx azure-keyvault-env
+# or, once installed: akv-env
 ```
 
 The command exits with a non-zero code if anything fails, including when some secrets could not be fetched.
