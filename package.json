@@ -1,6 +1,6 @@
 {
   "name": "azure-keyvault-env",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pull Azure Key Vault secrets into your local .env in one command",
   "keywords": [
     "azure",
@@ -63,5 +63,9 @@
       "commit": true,
       "tag": true
     }
-  }
+  },
+  "files": [
+    "build",
+    "CHANGELOG.md"
+  ]
 }

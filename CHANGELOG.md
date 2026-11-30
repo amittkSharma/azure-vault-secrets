@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## 0.1.1 (2026-12-01)
+
+
+### Bug Fixes
+
+* interactive setup accepts any YAML file name and location (file or folder), like `--source`; previously it always looked for `<folder>/values.yaml`
+* interactive setup creates missing nested output folders and no longer saves a configuration pointing to a missing file
+* the published package contains only `build/`, README, LICENSE and CHANGELOG (no editor, lint or TypeScript config files)
+
 ## 0.1.0 (2026-11-30)
 
 

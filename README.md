@@ -60,9 +60,10 @@ The package installs two equivalent commands: `azure-keyvault-env` and the short
 
 ## Quick start
 
-**Interactive (first time):** run it without arguments in a terminal. It asks for the vault, the location of
-`values.yaml`, the output location and the YAML object name, and offers to save the answers to `azureVault.yaml` so later
-runs need no input.
+**Interactive (first time):** run it without arguments in a terminal. It asks for the vault, the YAML file with the
+secret names, where to write `.env`, and the YAML object name, and offers to save the answers to `azureVault.yaml` so
+later runs need no input. Both paths accept a file (any name, e.g. `config/secrets.yml`) or a folder (meaning
+`<folder>/values.yaml` and `<folder>/.env`), the same as `--source` and `--target`. Missing output folders are created.
 
 ```sh
 npx azure-keyvault-env

@@ -1,15 +1,10 @@
 import { confirm, input } from '@inquirer/prompts';
 
-import { join, relative } from 'node:path';
-import {
-  CONFIGURATION_FILE_NAME,
-  SOURCE_FILENAME,
-  TARGET_FILENAME,
-  TOP_OBJECT_NAME,
-} from '../constants';
+import { relative } from 'node:path';
+import { CONFIGURATION_FILE_NAME, TOP_OBJECT_NAME } from '../constants';
 import type { UserInput } from '../types';
 import { log, writeFile } from '../utils';
-import { validateDir } from './validateDir';
+import { resolvePaths } from './options';
 import { isInputFileExists } from './validateInputFile';
 
 export const getUserInput = async (): Promise<UserInput> => {
@@ -21,12 +16,12 @@ export const getUserInput = async (): Promise<UserInput> => {
   }
 
   const source = await input({
-    message: 'Enter the location of source file',
+    message: 'Path to the YAML file with the secret names (file, or folder containing values.yaml)',
     default: '.',
   });
 
   const target = await input({
-    message: 'Enter the location of target file',
+    message: 'Path to write the .env file to (file, or folder)',
     default: '.',
   });
 
@@ -35,33 +30,28 @@ export const getUserInput = async (): Promise<UserInput> => {
     default: TOP_OBJECT_NAME,
   });
 
-  const targetDirectory = join(process.cwd(), target);
-  const sourceDirectory = join(process.cwd(), source);
-
-  const sourceFilePath = join(sourceDirectory, SOURCE_FILENAME);
-  const targetFilePath = join(targetDirectory, TARGET_FILENAME);
-
   const confirmConfigFileCreation = await confirm({
     message: 'Do you want to save the configuration?',
     default: true,
   });
 
-  validateDir(sourceDirectory, targetDirectory);
-  isInputFileExists(sourceFilePath);
+  // Same file-or-folder rules as --source / --target. The target folder is created when writing.
+  const paths = resolvePaths({ source, target, object: objectName }, undefined);
+  isInputFileExists(paths.source);
 
   const userInput: UserInput = {
     azVault,
-    objectName,
-    completeSourceFilePath: sourceFilePath,
-    completeTargetFilePath: targetFilePath,
+    objectName: paths.objectName,
+    completeSourceFilePath: paths.source,
+    completeTargetFilePath: paths.target,
   };
 
   if (confirmConfigFileCreation) {
     // Relative paths keep azureVault.yaml portable across machines and clones.
     await writeFile(CONFIGURATION_FILE_NAME, {
       ...userInput,
-      completeSourceFilePath: relative(process.cwd(), sourceFilePath),
-      completeTargetFilePath: relative(process.cwd(), targetFilePath),
+      completeSourceFilePath: relative(process.cwd(), paths.source),
+      completeTargetFilePath: relative(process.cwd(), paths.target),
     });
   } else {
     log.warn(`In the absence of configuration file, questions will be asked again!!!`);
