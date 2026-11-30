@@ -6,12 +6,12 @@ import { log } from '../utils';
 import { readConfigFile } from '../utils/readFile';
 import { getUserInput } from './getUserInput';
 import { parseCliArgs, resolvePaths, resolveVault } from './options';
-import { isInputFileExists } from './validateInputFile';
+import { validateSourceFile } from './validateInputFile';
 import { getVaultSecrets } from './vaultSecrets';
 import { writeSecrets } from './writeSecrets';
 
 const pull = async (vault: string, source: string, target: string, objectName: string) => {
-  isInputFileExists(source);
+  validateSourceFile(source);
   await mkdir(dirname(target), { recursive: true });
 
   const { secrets, failed } = await getVaultSecrets(source, vault, objectName);

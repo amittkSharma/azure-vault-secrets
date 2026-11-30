@@ -13,7 +13,7 @@ const validateInputFile_1 = require("./validateInputFile");
 const vaultSecrets_1 = require("./vaultSecrets");
 const writeSecrets_1 = require("./writeSecrets");
 const pull = async (vault, source, target, objectName) => {
-    (0, validateInputFile_1.isInputFileExists)(source);
+    (0, validateInputFile_1.validateSourceFile)(source);
     await (0, promises_1.mkdir)((0, node_path_1.dirname)(target), { recursive: true });
     const { secrets, failed } = await (0, vaultSecrets_1.getVaultSecrets)(source, vault, objectName);
     await (0, writeSecrets_1.writeSecrets)(secrets, target);

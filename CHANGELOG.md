@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## 0.1.2 (2026-12-01)
+
+
+### Features
+
+* YAML files (the secrets file and `--config`) must end in `.yaml` or `.yml`
+* Helm-style merge keys (`<<: *anchor`) are supported in the secrets file
+* `azureVault.yaml` settings are checked to be text
+
+
+### Bug Fixes
+
+* clear messages for non-text values: numbers (with a hint to quote them), booleans, empty values, lists and nested objects; previously e.g. `"[object Object]" is not a valid Key Vault secret name`
+* error for a missing secrets file reads `<path> not found`
+
 ## 0.1.1 (2026-12-01)
 
 

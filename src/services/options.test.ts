@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { readConfigFile } from '../utils/readFile';
 import { parseCliArgs, resolvePaths, resolveVault } from './options';
+import { validateSourceFile } from './validateInputFile';
 import { writeSecrets } from './writeSecrets';
 
 const tmp = () => realpathSync(mkdtempSync(join(tmpdir(), 'akv-')));
@@ -98,4 +99,26 @@ test('0600: new .env is owner-only and an existing world-readable one is tighten
   writeFileSync(existing, 'B=2\n', { mode: 0o644 });
   await writeSecrets({ A: '1' }, existing);
   assert.equal(statSync(existing).mode & 0o777, 0o600);
+});
+
+test('extension: YAML files must end in .yaml or .yml', () => {
+  const dir = tmp();
+  for (const name of ['a.yaml', 'b.yml', 'C.YAML']) {
+    writeFileSync(join(dir, name), 'serviceConfig: {}\n');
+    assert.doesNotThrow(() => validateSourceFile(join(dir, name)), name);
+  }
+  writeFileSync(join(dir, 'values.json'), '{}');
+  assert.throws(
+    () => validateSourceFile(join(dir, 'values.json')),
+    /must be a \.yaml or \.yml file/,
+  );
+  assert.throws(() => validateSourceFile(join(dir, 'values')), /must be a \.yaml or \.yml file/);
+  assert.throws(() => validateSourceFile(join(dir, 'missing.yaml')), /missing\.yaml not found/);
+  assert.throws(() => readConfigFile(join(dir, 'config.json')), /must be a \.yaml or \.yml file/);
+});
+
+test('config: settings must be text', () => {
+  const file = join(tmp(), 'azureVault.yaml');
+  writeFileSync(file, 'azVault: 123\nobjectName:\n');
+  assert.throws(() => readConfigFile(file), /azVault, objectName in .* must be text/);
 });

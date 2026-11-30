@@ -6,8 +6,22 @@ import type { ConfigFile } from '../types';
 const isMap = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 
+export const assertYamlExtension = (filePath: string) => {
+  if (!/\.ya?ml$/i.test(filePath)) {
+    throw new Error(`${filePath} must be a .yaml or .yml file`);
+  }
+};
+
+const STRING_KEYS = [
+  'azVault',
+  'objectName',
+  'completeSourceFilePath',
+  'completeTargetFilePath',
+] as const;
+
 // Paths inside the config are resolved relative to the config file, so it works from anywhere.
 export const readConfigFile = (filePath: string): ConfigFile | undefined => {
+  assertYamlExtension(filePath);
   if (!existsSync(filePath)) {
     return undefined;
   }
@@ -21,6 +35,10 @@ export const readConfigFile = (filePath: string): ConfigFile | undefined => {
   }
   if (!isMap(config)) {
     throw new Error(`${filePath} must be a YAML mapping`);
+  }
+  const notText = STRING_KEYS.filter(key => key in config && typeof config[key] !== 'string');
+  if (notText.length > 0) {
+    throw new Error(`${notText.join(', ')} in ${filePath} must be text`);
   }
   const { environments } = config;
   if (

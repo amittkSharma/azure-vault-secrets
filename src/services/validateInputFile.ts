@@ -1,7 +1,9 @@
-import * as fs from 'node:fs';
+import { existsSync } from 'node:fs';
+import { assertYamlExtension } from '../utils/readFile';
 
-export const isInputFileExists = (sourceFilePath: string) => {
-  if (!fs.existsSync(sourceFilePath)) {
-    throw new Error(`${sourceFilePath} file does not exists`);
+export const validateSourceFile = (sourceFilePath: string) => {
+  assertYamlExtension(sourceFilePath);
+  if (!existsSync(sourceFilePath)) {
+    throw new Error(`${sourceFilePath} not found`);
   }
 };

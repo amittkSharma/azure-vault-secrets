@@ -5,7 +5,7 @@ import { CONFIGURATION_FILE_NAME, TOP_OBJECT_NAME } from '../constants';
 import type { UserInput } from '../types';
 import { log, writeFile } from '../utils';
 import { resolvePaths } from './options';
-import { isInputFileExists } from './validateInputFile';
+import { validateSourceFile } from './validateInputFile';
 
 export const getUserInput = async (): Promise<UserInput> => {
   const azVault = await input({
@@ -37,7 +37,7 @@ export const getUserInput = async (): Promise<UserInput> => {
 
   // Same file-or-folder rules as --source / --target. The target folder is created when writing.
   const paths = resolvePaths({ source, target, object: objectName }, undefined);
-  isInputFileExists(paths.source);
+  validateSourceFile(paths.source);
 
   const userInput: UserInput = {
     azVault,

@@ -77,20 +77,44 @@ npx azure-keyvault-env --vault my-vault --path serviceConfig/values.yaml --outDi
 
 ## The values.yaml file
 
-Each entry under the object (default `serviceConfig`) maps an environment variable name to a Key Vault secret name.
-Other top-level keys (e.g. Helm `resources`) are ignored.
+Any file name and location works, but it must end in **`.yaml` or `.yml`** (any case). Each entry under the object
+(default `serviceConfig`, change it with `--object`) maps an environment variable name to a Key Vault secret name.
+Other top-level keys, such as a Helm `app:` block, are ignored.
 
 ```yaml
+app:                      # ignored
+  replicas: 2
+
 serviceConfig:
-  DATABASE_URL: 'my-service-database-url'
-  REDIS_KEY: 'shared-redis-key'
-  SERVICE_PRIVATE_KEY: 'my-service-private-key'
+  DATABASE_URL: my-service-database-url
+  REDIS_KEY: 'shared-redis-key'   # quotes are optional
+  CERT_ID: '123'                  # numeric names must be quoted
 ```
 
-Rules, checked before anything is fetched:
+Comments, anchors and Helm-style merge keys work:
 
-- Environment variable names: letters, digits and `_`, not starting with a digit.
-- Secret names: letters, digits and `-` (Azure's own naming rules).
+```yaml
+shared: &shared
+  REDIS_KEY: shared-redis-key
+
+serviceConfig:
+  <<: *shared             # adds REDIS_KEY
+  DATABASE_URL: my-service-database-url
+```
+
+The file is checked before anything is fetched. Every problem is reported in one run, and nothing is written if any
+check fails.
+
+| Rule | Example error |
+| --- | --- |
+| Valid YAML, a single document, no duplicate keys | `values.yaml is not valid YAML: Map keys must be unique at line 3` |
+| The object exists, is a mapping and is not empty | `values.yaml has no "serviceConfig" object …` / `"serviceConfig" in values.yaml is empty` |
+| Variable names: letters, digits, `_`; not starting with a digit | `"MY-KEY" is not a valid environment variable name …` |
+| Values are text, not numbers, booleans, lists, nested objects or empty | `A: expected a secret name, got a number (123); put it in quotes if it is the secret name` |
+| Secret names: 1–127 letters, digits, `-` (Azure's naming rules) | `DB: "has space" is not a valid Key Vault secret name (1-127 letters, digits, dashes)` |
+
+Whether each secret exists in the vault is only known when fetching: missing secrets are listed at the end and the
+command exits with `1`.
 
 ## Command-line options
 
@@ -102,7 +126,7 @@ Rules, checked before anything is fetched:
 | `--target <path>` | `.env` file, or a directory to write `.env` into (a path ending in `/` is a directory). | `.` |
 | `--outDir <dir>` | Directory to write `.env` into. | — |
 | `--object <name>` | Top-level YAML object that holds the mapping. | `serviceConfig` |
-| `--config <file>` | Configuration file. Must exist when given explicitly. | `./azureVault.yaml` |
+| `--config <file>` | Configuration file (`.yaml`/`.yml`). Must exist when given explicitly. | `./azureVault.yaml` |
 | `-h`, `--help` | Show help. | — |
 
 **Precedence:** flags > `--env` > `azureVault.yaml` > defaults.
@@ -116,7 +140,8 @@ Without a terminal it fails with a clear message instead of waiting for input. U
 
 ## Configuration file (azureVault.yaml)
 
-All keys are optional; flags fill in or override anything missing.
+All keys are optional; flags fill in or override anything missing. The file must end in `.yaml` or `.yml`, and every
+setting must be text.
 
 | Key | Description |
 | --- | --- |

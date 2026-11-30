@@ -32,7 +32,7 @@ const getUserInput = async () => {
     });
     // Same file-or-folder rules as --source / --target. The target folder is created when writing.
     const paths = (0, options_1.resolvePaths)({ source, target, object: objectName }, undefined);
-    (0, validateInputFile_1.isInputFileExists)(paths.source);
+    (0, validateInputFile_1.validateSourceFile)(paths.source);
     const userInput = {
         azVault,
         objectName: paths.objectName,
