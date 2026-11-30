@@ -46,7 +46,9 @@ const writeSecrets = async (secrets, filePath) => {
             return '';
         throw error;
     });
-    await (0, promises_1.writeFile)(filePath, (0, exports.mergeEnv)(existing, secrets));
+    // Owner-only: `mode` applies when the file is created, chmod also tightens an existing .env.
+    await (0, promises_1.writeFile)(filePath, (0, exports.mergeEnv)(existing, secrets), { mode: 0o600 });
+    await (0, promises_1.chmod)(filePath, 0o600);
     utils_1.log.info(`Done! ✨ ${Object.keys(secrets).length} secrets written to ${filePath}`);
 };
 exports.writeSecrets = writeSecrets;

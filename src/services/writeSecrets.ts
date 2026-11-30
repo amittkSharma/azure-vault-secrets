@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { chmod, readFile, writeFile } from 'node:fs/promises';
 import { log } from '../utils';
 
 const KEY_LINE = /^\s*(?:export\s+)?([\w.-]+)\s*=/;
@@ -43,6 +43,8 @@ export const writeSecrets = async (secrets: Record<string, string>, filePath: st
     throw error;
   });
 
-  await writeFile(filePath, mergeEnv(existing, secrets));
+  // Owner-only: `mode` applies when the file is created, chmod also tightens an existing .env.
+  await writeFile(filePath, mergeEnv(existing, secrets), { mode: 0o600 });
+  await chmod(filePath, 0o600);
   log.info(`Done! ✨ ${Object.keys(secrets).length} secrets written to ${filePath}`);
 };

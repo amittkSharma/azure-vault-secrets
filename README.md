@@ -25,10 +25,28 @@ In order to use this module, there are few pre-requisites that must be observed 
 ### Usage
 
 ```sh
-npx azure-keyvault-env
+npx azure-keyvault-env                       # first run: asks interactively, can save azureVault.yaml
+npx azure-keyvault-env --vault my-vault      # no prompts; works in CI
+npx azure-keyvault-env --env stage           # vault taken from "environments:" in azureVault.yaml
+npx azure-keyvault-env --path serviceConfig/values.yaml --outDir .
 # or, once installed: akv-env
 ```
 
+| Option | Description |
+| --- | --- |
+| `--vault <name>` | Key Vault name (overrides `--env` and `azureVault.yaml`) |
+| `--env <name>` | Use the vault mapped to `<name>` under `environments:` in `azureVault.yaml` |
+| `--source <path>` / `--path <path>` | `values.yaml` file, or a directory containing it (default: `.`) |
+| `--target <path>` | `.env` file, or a directory to write `.env` into (default: `.`) |
+| `--outDir <dir>` | Directory to write `.env` into |
+| `--object <name>` | Top-level YAML object with the secret mapping (default: `serviceConfig`) |
+| `--config <file>` | Configuration file (default: `./azureVault.yaml`) |
+| `-h, --help` | Show help |
+
+Precedence: flags > `--env` > `azureVault.yaml` > defaults. Prompts only appear when no vault is known **and** the
+terminal is interactive; otherwise the command fails with a clear message instead of hanging.
+
+The `.env` file is written with owner-only permissions (`0600`), and an existing `.env` is tightened to `0600`.
 The command exits with a non-zero code if anything fails, including when some secrets could not be fetched.
 
 ### Parameters
@@ -46,8 +64,21 @@ Only a minimal set of input is required by the module to complete it's task effe
 
 - The package also works with a configuration file 'azureVault.yaml'
 - Package will ask user confirmation, if provided the configuration file will be created in the root directory
-- Paths in the configuration file are relative to the project root, so it can be committed and shared with the team
 - If the configuration file is present no questions will be asked
+- Paths in the configuration file are resolved relative to the configuration file itself, so it can be committed and shared with the team
+
+Example `azureVault.yaml` for a team with one vault per environment:
+
+```yaml
+azVault: my-test-vault          # used when no --env/--vault is given
+objectName: serviceConfig
+completeSourceFilePath: serviceConfig/values.yaml
+completeTargetFilePath: .env
+environments:
+  test: my-test-vault
+  stage: my-stage-vault
+  prod: my-prod-vault
+```
 
 ### License
 
