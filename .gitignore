@@ -130,3 +130,6 @@ dist
 .pnp.*
 
 docs
+
+# Compiled output (built by prepublishOnly before every publish)
+build/

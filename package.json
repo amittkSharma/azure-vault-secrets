@@ -16,6 +16,10 @@
     "type": "git",
     "url": "git+https://github.com/amittkSharma/azure-vault-secrets.git"
   },
+  "homepage": "https://github.com/amittkSharma/azure-vault-secrets#readme",
+  "bugs": {
+    "url": "https://github.com/amittkSharma/azure-vault-secrets/issues"
+  },
   "author": "amittkSharma <amit12.sharma@gmail.com>",
   "license": "MIT",
   "private": false,
@@ -29,12 +33,13 @@
   },
   "scripts": {
     "start": "ts-node src/index.ts",
-    "build": "tsc --project tsconfig.json",
+    "build": "node -e \"require('fs').rmSync('build',{recursive:true,force:true})\" && tsc --project tsconfig.json",
     "test": "node --test --require ts-node/register \"src/**/*.test.ts\"",
     "lint": "biome lint && prettier --check src",
     "lint:fix": "biome lint --write && prettier --write src",
     "types": "tsc --noEmit",
-    "release": "commit-and-tag-version"
+    "release": "commit-and-tag-version",
+    "prepublishOnly": "npm run lint && npm run types && npm test && npm run build"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
