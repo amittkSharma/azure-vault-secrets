@@ -46,5 +46,6 @@ export const writeSecrets = async (secrets: Record<string, string>, filePath: st
   // Owner-only: `mode` applies when the file is created, chmod also tightens an existing .env.
   await writeFile(filePath, mergeEnv(existing, secrets), { mode: 0o600 });
   await chmod(filePath, 0o600);
-  log.info(`Done! ✨ ${Object.keys(secrets).length} secrets written to ${filePath}`);
+  const count = Object.keys(secrets).length;
+  log.info(`Done! ✨ ${count} secret${count === 1 ? '' : 's'} written to ${filePath}`);
 };

@@ -18,6 +18,7 @@ Options:
   --object <name>    Top-level YAML object with the secret mapping (default: serviceConfig)
   --config <file>    Configuration file (default: ./azureVault.yaml)
   -h, --help         Show this help
+  -v, --version      Show the version
 
 Precedence: flags > --env > azureVault.yaml > defaults. Exits 1 on any failure.
 `;

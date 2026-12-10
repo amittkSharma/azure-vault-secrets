@@ -134,6 +134,7 @@ command exits with `1`.
 | `--object <name>` | Top-level YAML object that holds the mapping. | `serviceConfig` |
 | `--config <file>` | Configuration file (`.yaml`/`.yml`). Must exist when given explicitly. | `./azureVault.yaml` |
 | `-h`, `--help` | Show help. | — |
+| `-v`, `--version` | Show the installed version. | — |
 
 **Precedence:** flags > `--env` > `azureVault.yaml` > defaults.
 

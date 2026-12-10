@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -121,4 +129,18 @@ test('config: settings must be text', () => {
   const file = join(tmp(), 'azureVault.yaml');
   writeFileSync(file, 'azVault: 123\nobjectName:\n');
   assert.throws(() => readConfigFile(file), /azVault, objectName in .* must be text/);
+});
+
+test('CLI: --version prints the package version', () => {
+  const { version } = JSON.parse(readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf8'));
+  for (const flag of ['--version', '-v']) {
+    const out = execFileSync(
+      process.execPath,
+      ['-r', 'ts-node/register', join(__dirname, '..', 'index.ts'), flag],
+      {
+        encoding: 'utf8',
+      },
+    );
+    assert.equal(out, `${version}\n`);
+  }
 });

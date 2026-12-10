@@ -18,7 +18,9 @@ const pull = async (vault: string, source: string, target: string, objectName: s
   await writeSecrets(secrets, target);
 
   if (failed.length > 0) {
-    throw new Error(`${failed.length} secret(s) could not be fetched: ${failed.join(', ')}`);
+    throw new Error(
+      `${failed.length} secret${failed.length === 1 ? '' : 's'} could not be fetched: ${failed.join(', ')}`,
+    );
   }
 };
 
