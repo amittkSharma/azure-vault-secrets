@@ -1,5 +1,5 @@
 {
-  "name": "azure-keyvault-env",
+  "name": "@amittksharma/azure-keyvault-env",
   "version": "0.1.3",
   "description": "Pull Azure Key Vault secrets into your local .env in one command",
   "keywords": [
@@ -29,7 +29,7 @@
     "pullAzureSecrets": "build/index.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": "^22.22.2 || ^24.15.0 || >=26"
   },
   "scripts": {
     "start": "ts-node src/index.ts",

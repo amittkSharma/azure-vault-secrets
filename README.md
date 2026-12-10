@@ -3,10 +3,10 @@
 Pull secrets from [Azure Key Vault](https://learn.microsoft.com/en-us/azure/key-vault/general/overview) into a local
 `.env` file in one command, driven by the `values.yaml` your Helm chart already has.
 
-> Formerly published as `azure-vault-secrets`. See [Migrating from azure-vault-secrets 0.0.x](#migrating-from-azure-vault-secrets-00x).
+> Published on npm as `@amittksharma/azure-keyvault-env`. Formerly published as `azure-vault-secrets`. See [Migrating from azure-vault-secrets 0.0.x](#migrating-from-azure-vault-secrets-00x).
 
 ```sh
-npx azure-keyvault-env --vault my-vault
+npx @amittksharma/azure-keyvault-env --vault my-vault
 # Done! ✨ 30 secrets written to /path/to/project/.env
 ```
 
@@ -36,7 +36,7 @@ npx azure-keyvault-env --vault my-vault
 
 ## Requirements
 
-- Node.js 20 or later
+- Node.js 22.22 or later, 24.15 or later, or 26+ (required by the interactive prompts)
 - [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/install-azure-cli), signed in (`az login`)
 - Read access to the secrets: the **Key Vault Secrets User** role (RBAC vaults) or a `get` secret access policy
 
@@ -45,14 +45,14 @@ npx azure-keyvault-env --vault my-vault
 Run it without installing:
 
 ```sh
-npx azure-keyvault-env --help
+npx @amittksharma/azure-keyvault-env --help
 ```
 
 Or add it to a project so everyone uses the same version:
 
 ```sh
-npm install --save-dev azure-keyvault-env
-# or: yarn add -D azure-keyvault-env
+npm install --save-dev @amittksharma/azure-keyvault-env
+# or: yarn add -D @amittksharma/azure-keyvault-env
 ```
 
 The package installs two equivalent commands: `azure-keyvault-env` and the short `akv-env`
@@ -66,13 +66,13 @@ later runs need no input. Both paths accept a file (any name, e.g. `config/secre
 `<folder>/values.yaml` and `<folder>/.env`), the same as `--source` and `--target`. Missing output folders are created.
 
 ```sh
-npx azure-keyvault-env
+npx @amittksharma/azure-keyvault-env
 ```
 
 **Non-interactive (scripts and CI):** pass what you need as flags. Nothing is ever prompted when there is no terminal.
 
 ```sh
-npx azure-keyvault-env --vault my-vault --path serviceConfig/values.yaml --outDir .
+npx @amittksharma/azure-keyvault-env --vault my-vault --path serviceConfig/values.yaml --outDir .
 ```
 
 ## The values.yaml file
@@ -177,10 +177,10 @@ environments:
 With an `environments:` map in `azureVault.yaml`:
 
 ```sh
-npx azure-keyvault-env               # azVault (my-test-vault)
-npx azure-keyvault-env --env stage   # my-stage-vault
-npx azure-keyvault-env --env prod --target .env.prod
-npx azure-keyvault-env --env prod --vault other-vault   # --vault wins
+npx @amittksharma/azure-keyvault-env               # azVault (my-test-vault)
+npx @amittksharma/azure-keyvault-env --env stage   # my-stage-vault
+npx @amittksharma/azure-keyvault-env --env prod --target .env.prod
+npx @amittksharma/azure-keyvault-env --env prod --vault other-vault   # --vault wins
 ```
 
 An unknown name fails and lists the configured ones.
@@ -251,7 +251,7 @@ steps:
       client-id: ${{ secrets.AZURE_CLIENT_ID }}
       tenant-id: ${{ secrets.AZURE_TENANT_ID }}
       subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-  - run: npx azure-keyvault-env --env test
+  - run: npx @amittksharma/azure-keyvault-env --env test
 ```
 
 ### Azure Pipelines
@@ -262,14 +262,14 @@ steps:
     azureSubscription: my-service-connection
     scriptType: bash
     scriptLocation: inlineScript
-    inlineScript: npx azure-keyvault-env --env test
+    inlineScript: npx @amittksharma/azure-keyvault-env --env test
 ```
 
 ## Migrating from azure-vault-secrets 0.0.x
 
 | 0.0.x | 0.1.0 |
 | --- | --- |
-| `npm i azure-vault-secrets` | `npm i azure-keyvault-env` |
+| `npm i azure-vault-secrets` | `npm i @amittksharma/azure-keyvault-env` |
 | `pullAzureSecrets` (did not install correctly) | `azure-keyvault-env` / `akv-env` (`pullAzureSecrets` still works) |
 | Values written unquoted, appended on every run | Values quoted; keys updated in place |
 | Exit code `0` even when secrets failed | Exit code `1` on any failure |
@@ -289,12 +289,12 @@ new quoted format and removes the duplicates older versions appended.
 ## Development
 
 ```sh
-yarn install
-yarn build      # compile to build/
-yarn test       # node:test
-yarn lint       # Biome (lint) + Prettier (format check)
-yarn lint:fix
-yarn types      # tsc --noEmit
+npm ci
+npm run build      # compile to build/
+npm test           # node:test
+npm run lint       # Biome (lint) + Prettier (format check)
+npm run lint:fix
+npm run types      # tsc --noEmit
 ```
 
 ## License
